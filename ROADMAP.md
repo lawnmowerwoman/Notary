@@ -4,6 +4,14 @@ Diese Roadmap bündelt die aktuell bekannten Themen für Notary in einer Reihenf
 
 ## Aktueller Stand
 
+Sunset-Stand: 2026-12-22. Version 2.3 / 1D48 wird als Sunset-Release veröffentlicht.
+Apfelwerk als Lizenznehmer plant aktuell keine Weiterentwicklung von Notary.
+Eine Version 3 bei entsprechendem Kundeninteresse bleibt möglich, ist jedoch
+weder zugesagt noch terminiert. Die nachfolgenden Entwicklungsziele sind bis
+zu einer ausdrücklichen Wiederaufnahme geparkt, keine Release-Zusagen.
+Bestehende integrierte Funktionen bleiben verfügbar; nur die clientseitige
+zeitliche Ablaufwirkung ansonsten gültiger App Tokens entfällt in 2.3.
+
 Bereits umgesetzt oder als Basis vorhanden:
 
 - Wiederverwendung des Jamf-API-Tokens mit Refresh erst bei Ablauf
@@ -72,6 +80,16 @@ sondern werden mit 2.3 weiterentwickelt. Bestehende Funktionen bleiben verfügba
   Die 2.1-Logik übersprang XProtect unter macOS 27 und neuer wegen `XProtectUpdateError Code=11`. Für 2.2 ist daraus eine präzisere Versionsentscheidung geworden: Skip nur für betroffene 27.0/27.1-Builds und reguläre Prüfung ab 27.2.
 
 ### 2.3 Licensing Deployment, Admin-App und Token Escrow
+
+Aktuelle Sunset-Entscheidung:
+2.3 / 1D wird als stabile Sunset-/Weiterbetriebs-Version veröffentlicht. Nur die
+clientseitige zeitliche Ablaufwirkung signierter App Tokens entfällt; bestehende
+Feature Flags, Signatur-/Key-Vertrauen, Produkt-/Issuer-Zuordnung, `validFrom`,
+Server-Ablehnungen und der aktive Licensing-Check-in bleiben bestehen.
+Der Licensing Service wird dafür nicht geändert. Die folgenden Admin-/Reporter-
+und Broker-Themen sind damit vorerst geparkte Ziele, keine Voraussetzungen oder
+zugesagten Bestandteile dieser Sunset-Version. Details und Grenzen:
+[Sunset-Lizenzmodell](Dokumentation/Sunset-Licensing-2.3.md).
 
 - `Licensing Server Import API`
   Ziel: Der Licensing Service soll per API mit neuen Activation Codes beziehungsweise Token-Deployment-Daten bespielt werden können.

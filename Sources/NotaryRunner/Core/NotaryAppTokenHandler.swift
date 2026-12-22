@@ -36,6 +36,9 @@ package struct NotaryAppTokenAuthorization {
 }
 
 package enum NotaryAppTokenHandler {
+    // Notary 2.3 sunset policy: retain signed entitlements past validUntil only.
+    package static let expirationPolicy: AppTokenExpirationPolicy = .ignoreExpiration
+
     package static func evaluate(
         now: Date = Date(),
         activationCode: String? = NotaryActivationCode.currentConfiguredValue(),
@@ -44,7 +47,8 @@ package enum NotaryAppTokenHandler {
         publicKeys: PublicKeyRegistry = AppTokenEmbeddedPublicKeys.registry
     ) -> NotaryAppTokenAuthorization {
         let validator = AppTokenValidator(publicKeys: publicKeys, productPolicy: AppTokenDefaults.notaryProductPolicy,
-                                          featureRegistry: AppTokenDefaults.notaryFeatureRegistry, now: now)
+                                          featureRegistry: AppTokenDefaults.notaryFeatureRegistry, now: now,
+                                          expirationPolicy: expirationPolicy)
         let snapshot: NotaryLicenseCacheSnapshot
         do { snapshot = try cache.load() }
         catch {
@@ -91,7 +95,7 @@ package enum NotaryAppTokenHandler {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         guard let end = calendar.date(byAdding: .day, value: 1, to: date) else { return false }
-        return now < end
+        return expirationPolicy == .ignoreExpiration || now < end
     }
 
     package static func log(_ authorization: NotaryAppTokenAuthorization, logger: HardenLogger) {
@@ -106,7 +110,7 @@ package enum NotaryAppTokenHandler {
             let activationCode = diagnostics.payload.map { "\($0.activationCode.prefix(4))...\($0.activationCode.suffix(4))" } ?? "unknown"
             let validUntil = diagnostics.payload?.validUntil ?? "unknown"
             let features = diagnostics.recognizedFeatures.isEmpty ? "none" : diagnostics.recognizedFeatures.joined(separator: ", ")
-            logger.info("App Token valid: source=\(authorization.sourceDescription), customer=\(customer), activationCode=\(activationCode), validUntil=\(validUntil), features=\(features)")
+            logger.info("App Token valid: source=\(authorization.sourceDescription), customer=\(customer), activationCode=\(activationCode), validUntil=\(validUntil), features=\(features), expirationPolicy=sunset")
             if !diagnostics.unknownFeatures.isEmpty {
                 logger.warn("App Token contains unknown features: \(diagnostics.unknownFeatures.joined(separator: ", "))")
             }

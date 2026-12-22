@@ -28,6 +28,7 @@ enum LicensingRegressionTests {
         defer { LicensingMockProtocol.handler = nil }
         try await successfulFetchAndRestart()
         try await failuresKeepValidCache()
+        try await sunsetCacheStillChecksInAndAcceptsRevocation()
         try await rejectsInvalidAndMismatchedTokens()
         try await actualVersionAnd304()
         try await denialSurvivesRestartAndRecovery()
@@ -38,7 +39,7 @@ enum LicensingRegressionTests {
         try stateSavePreservesMetadataAndPermissions()
         trustedProjectionGatesGUIFeatures()
         try await integrationIfConfigured()
-        print("Licensing regression tests passed (11 scenarios)")
+        print("Licensing regression tests passed (12 scenarios)")
     }
 
     private struct Fixture {
@@ -49,7 +50,8 @@ enum LicensingRegressionTests {
         let session: URLSession
         let client: NotaryLicenseClient
 
-        init(serverURL: URL = URL(string: "https://licensing.invalid")!, useNetwork: Bool = false) throws {
+        init(serverURL: URL = URL(string: "https://licensing.invalid")!, useNetwork: Bool = false,
+             at date: Date = now) throws {
             root = FileManager.default.temporaryDirectory.appendingPathComponent("notary-license-tests-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             plist = root.appendingPathComponent("notary.plist")
@@ -59,15 +61,15 @@ enum LicensingRegressionTests {
             if !useNetwork { config.protocolClasses = [LicensingMockProtocol.self] }
             session = URLSession(configuration: config)
             client = NotaryLicenseClient(serverURL: serverURL, session: session,
-                                        cache: cache, publicKeys: keys, now: { now })
+                                        cache: cache, publicKeys: keys, now: { date })
         }
 
         func authorization(candidate: TokenCandidate? = nil, activationCode: String? = code, at: Date = now) -> NotaryAppTokenAuthorization {
             NotaryAppTokenHandler.evaluate(now: at, activationCode: activationCode, candidate: candidate, cache: cache, publicKeys: keys)
         }
 
-        func checkIn() async -> NotaryLicenseClientResult {
-            await client.checkIn(activationCode: code, machineIdentifier: "test-machine", currentAuthorization: authorization(), notaryVersion: "1C-test")
+        func checkIn(at date: Date = now) async -> NotaryLicenseClientResult {
+            await client.checkIn(activationCode: code, machineIdentifier: "test-machine", currentAuthorization: authorization(at: date), notaryVersion: "1D-test")
         }
 
         func cleanup() {
@@ -135,6 +137,41 @@ enum LicensingRegressionTests {
         }
     }
 
+    private static func sunsetCacheStillChecksInAndAcceptsRevocation() async throws {
+        let future = ISO8601DateFormatter().date(from: "2040-01-01T00:00:00Z")!
+        let fixture = try Fixture(at: future)
+        defer { fixture.cleanup() }
+        let original = try token()
+        try fixture.cache.storeToken(original, activationCode: code, tokenId: "token-7", tokenVersion: 7)
+        expect(fixture.authorization(at: future).allowsTransporter, "sunset cache remains usable years after expiry")
+        LicensingMockProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
+        _ = await fixture.checkIn(at: future)
+        expect(fixture.authorization(at: future).allowsTransporter, "expired sunset cache survives offline check-in")
+        LicensingMockProtocol.handler = { request in
+            expect(try requestBody(request)["currentTokenVersion"] as? Int == 7, "expired sunset cache still sends its revision")
+            return (304, Data())
+        }
+        let current = await fixture.checkIn(at: future)
+        expect(current == .tokenCurrent, "sunset continues current-token heartbeat")
+        let replacement = try token(id: "token-8", features: ["reporter"])
+        let body = try response(replacement, id: "token-8", version: 8)
+        LicensingMockProtocol.handler = { _ in (200, body) }
+        let updated = await fixture.checkIn(at: future)
+        expect(updated == .tokenUpdated(tokenId: "token-8", tokenVersion: 8, validUntil: "2026-11-07"), "sunset validates and accepts replacement even past expiry")
+        expect(fixture.authorization(at: future).allowsReporter && !fixture.authorization(at: future).allowsTransporter, "replacement replaces rather than unions features")
+        let noKeys = NotaryAppTokenHandler.evaluate(now: future, activationCode: code, candidate: nil,
+                                                   cache: fixture.cache, publicKeys: PublicKeyRegistry(rawKeys: [:]))
+        expect(!noKeys.isAuthorized && noKeys.diagnostics.status == .unknownKey, "removing trusted key invalidates sunset token")
+        LicensingMockProtocol.handler = { _ in (403, Data("{\"error\":\"license_disabled\"}".utf8)) }
+        _ = await fixture.checkIn(at: future)
+        let reopened = NotaryLicenseCache(store: SecurePlistStore<RunnerState>(rootURL: fixture.plist, tmpURL: fixture.plist))
+        let denied = NotaryAppTokenHandler.evaluate(now: future, activationCode: code, candidate: nil, cache: reopened, publicKeys: keys)
+        expect(!denied.isAuthorized, "sunset revocation survives restart")
+        LicensingMockProtocol.handler = { _ in throw URLError(.timedOut) }
+        _ = await fixture.checkIn(at: future)
+        expect(!fixture.authorization(at: future).isAuthorized, "sunset offline fallback cannot undo revocation")
+    }
+
     private static func rejectsInvalidAndMismatchedTokens() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanup() }
@@ -149,7 +186,7 @@ enum LicensingRegressionTests {
             response(token(from: "2027-01-01")),
             response(token(activationCode: "NOTX-OTHER")),
             response(token(product: "EXMX"), product: "EXMX"),
-            response(token(until: "2025-01-01"), until: "2025-01-01"),
+            response(token(until: "not-a-date"), until: "not-a-date"),
             response(raw, id: "metadata-id-mismatch"),
             response(raw, until: "2099-12-31"),
             response(raw, version: true),
@@ -230,7 +267,8 @@ enum LicensingRegressionTests {
         expect(!fixture.authorization(candidate: managed).allowsTransporter, "old profile cannot regrant a removed feature")
         expect(fixture.authorization(candidate: managed).allowsReporter, "server cache grants reporter")
         let future = ISO8601DateFormatter().date(from: "2026-11-08T00:00:00Z")!
-        expect(!fixture.authorization(candidate: managed, at: future).isAuthorized, "expired cache cannot fall back to old profile")
+        let retained = fixture.authorization(candidate: managed, at: future)
+        expect(retained.allowsReporter && !retained.allowsTransporter, "sunset retains expired server cache without regranting old profile features")
     }
 
     private static func activationCodeChangeDoesNotReuseOldToken() throws {
@@ -276,7 +314,7 @@ enum LicensingRegressionTests {
         expect(NotaryAppTokenHandler.reportAllowsFeature(report, feature: "reporter", now: now), "GUI uses daemon-validated server features")
         expect(!NotaryAppTokenHandler.reportAllowsFeature(report, feature: "transporter", now: now), "GUI cannot regrant old profile features")
         let expired = ISO8601DateFormatter().date(from: "2026-11-08T00:00:00Z")!
-        expect(!NotaryAppTokenHandler.reportAllowsFeature(report, feature: "reporter", now: expired), "GUI projection expires locally")
+        expect(NotaryAppTokenHandler.reportAllowsFeature(report, feature: "reporter", now: expired), "sunset GUI retains validated features past expiry")
         report.applyLicenseAuthorization(NotaryAppTokenAuthorization(diagnostics: TokenDiagnostics(status: .valid),
                                          licenseRestriction: "license_disabled", serverManaged: true), activationCode: code)
         expect(!NotaryAppTokenHandler.reportAllowsFeature(report, feature: "reporter", now: now), "denial immediately removes GUI features")

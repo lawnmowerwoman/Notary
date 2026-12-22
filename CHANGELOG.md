@@ -2,6 +2,16 @@
 
 Alle wesentlichen Änderungen an Notary sollen hier in knapper Form dokumentiert werden.
 
+## 2.3 - 1D48: Sunset
+
+- Finaler interner Build signiert, von Apple notarisiert und mit eingebettetem Ticket. Gatekeeper-, Signatur-, App-Token-, zwölf Licensing-/Transport- und Deployment-Regressionstests bestanden. SHA-256: `5c5ab97af76f0ceb75e4db4578a787157a399cc4a4988db8dc0cf92f1681709a`.
+
+- Version 2 befindet sich im Sunset. Apfelwerk als Lizenznehmer plant aktuell keine Weiterentwicklung. Eine Version 3 bei entsprechendem Kundeninteresse ist möglich, aber weder zugesagt noch terminiert.
+- Ausschließlich die zeitliche Ablaufwirkung von `validUntil` entfällt in Notary, einschließlich lokalem Cache, neuen Server-Tokens und GUI-Projektion. Signaturprüfung, Key-Vertrauen, Produkt-/Issuer-Zuordnung, `validFrom`, bestehende Feature Flags, Server-Ablehnungen und Rollback-Schutz bleiben erhalten.
+- Licensing-Check-in und Transport-Heartbeat bleiben aktiv. Kein Serverupdate, keine pauschale Freischaltung ohne gültig signiertes Token, keine Änderung der Compliance-Evaluation. AppTokenKit behält die strikte Ablaufprüfung als Default für andere Nutzer.
+- Bestehende Reporter-/Configurator-Funktionen und direkte Token-Verteilung bleiben verfügbar; eigenständige Admin-App und Token Escrow sind vorerst geparkt.
+- [Release Notes](Dokumentation/Release-Notes-2.3.md) und [Sunset-Lizenzmodell](Dokumentation/Sunset-Licensing-2.3.md).
+
 ## 2.2 - 1C45 (2026-10-14)
 
 - Stabiles Release ohne Kanalbuchstaben: vollständige interne Report-, Configurator- und Transport-Implementierungen, signiert, notarisiert und mit eingebettetem Apple-Ticket. Öffentliche Quellen behalten die Dummy-Integrationen.

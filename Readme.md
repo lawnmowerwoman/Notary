@@ -4,15 +4,39 @@
 
 Notary ist ein macOS-Compliance- und Hardening-Projekt mit Fokus auf lokale Prüfungen, strukturierte Findings und eine klare Trennung zwischen öffentlichem Kern und optionalen vertraulichen Integrationen. Die aktuelle Implementierung ist ein Swift-basierter Runner mit Menüleisten-Begleiter, lokaler Report-App und einer stabilen Transport-Schnittstelle.
 
-## Release 2.2
+## Release 2.3: Sunset
+
+Stabiles Release **2.3 / 1D48**, signiert, notarisiert und mit eingebettetem
+Apple-Ticket. [Installer und Release Notes auf GitHub](https://github.com/lawnmowerwoman/Notary/releases/tag/v2.3-1D48).
+
+**Notary Version 2 befindet sich im Sunset.** Apfelwerk als Lizenznehmer plant
+aktuell keine Weiterentwicklung. Eine Wiederaufnahme mit Version 3 bei
+entsprechendem Kundeninteresse ist möglich, aber weder zugesagt noch terminiert.
+
+Version 2.3 erhält die Feature-Freigaben ansonsten gültiger App Tokens auch nach
+deren Ablaufdatum. Signaturprüfung, Schlüsselvertrauen, Server-Ablehnungen sowie
+Licensing-Check-ins und Transport-Heartbeat bleiben aktiv. Ohne gültig signiertes
+Token werden keine Features pauschal freigeschaltet. Der Licensing Service wird
+für dieses Release nicht geändert.
+
+[Release Notes 2.3](Dokumentation/Release-Notes-2.3.md) und
+[Sunset-Lizenzmodell](Dokumentation/Sunset-Licensing-2.3.md).
+Die zuvor geplante eigenständige Admin-App und der Token Escrow Service sind
+vorerst geparkt, nicht Bestandteil von 2.3. Die bisherigen integrierten Funktionen
+und die direkte App-Token-Verteilung bleiben erhalten. Öffentliche Quellcodes
+enthalten weiterhin die Dummy-Integrationen; der Installer enthält die vollständigen
+internen Implementierungen. Sunset bedeutet keine Zusage unbegrenzter Updates
+oder Kompatibilität mit zukünftigen macOS-Versionen.
+
+## Vorheriges Release 2.2
 
 Version 2.2 ergänzt Activation-Code-basiertes Licensing mit lokal validiertem
 Offline-Token-Cache, Drei-Minuten-Verläufe für Netzwerk und CPU im Menüleisten-
 Element, reguläre XProtect-Prüfung ab macOS 27.2 und die Härtung des Hintergrund-
 State-Zugriffs. [Release Notes](Dokumentation/Release-Notes-2.2.md).
 
-Die eigenständige Reporter-/Configurator-App und der Token Escrow Service sind
-für 2.3 vorgesehen. Die bestehenden Funktionen bleiben in 2.2 verfügbar.
+Die eigenständige Reporter-/Configurator-App und der Token Escrow Service waren
+für 2.3 vorgesehen und sind nun geparkt. Die bestehenden Funktionen bleiben verfügbar.
 Direkte App-Token-Verteilung bleibt als Übergangsweg unterstützt; ihr Wegfall
 ist nicht Teil dieses Releases. Öffentliche Quellcodes enthalten weiterhin die
 Dummy-Integrationen, das veröffentlichte Installer-Paket die vollständigen

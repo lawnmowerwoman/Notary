@@ -12,6 +12,7 @@ struct AppTokenReferenceTests {
         try signedMachineIdentifierIsBackwardCompatible()
         try renamedCustomerSameActivationCodeNewSignature()
         try expiredToken()
+        try sunsetExpirationPolicy()
         try futureToken()
         try wrongProduct()
         try moduleCapabilitiesAreRecognized()
@@ -65,6 +66,25 @@ struct AppTokenReferenceTests {
     static func expiredToken() throws {
         let token = try makeToken(validUntil: "2025-12-31")
         expect(validate(token).status == .expired, "expired token")
+    }
+
+    static func sunsetExpirationPolicy() throws {
+        let expired = try makeToken(validUntil: "2025-12-31")
+        let diagnostics = validate(expired, expirationPolicy: .ignoreExpiration)
+        expect(diagnostics.status == .valid && diagnostics.capabilities == ["transporter"], "sunset retains only signed features")
+        expect(validate(expired).status == .expired, "default validator still enforces expiry")
+        let invalidDate = try makeToken(validUntil: "not-a-date")
+        let future = try makeToken(validFrom: "2027-01-01")
+        let otherProduct = try makeToken(productId: "EXMX")
+        let removedKey = try makeToken(keyId: "removed-key")
+        expect(validate(invalidDate, expirationPolicy: .ignoreExpiration).status == .expired, "sunset still requires a valid date")
+        expect(validate(future, expirationPolicy: .ignoreExpiration).status == .notYetValid, "sunset retains validFrom")
+        expect(validate(otherProduct, expirationPolicy: .ignoreExpiration).status == .wrongProduct, "sunset retains product policy")
+        expect(validate(removedKey, expirationPolicy: .ignoreExpiration).status == .unknownKey, "sunset retains key trust")
+        var parts = expired.components(separatedBy: ".")
+        parts[3] = b64(Data(repeating: 0, count: 64))
+        expect(validate(parts.joined(separator: "."), expirationPolicy: .ignoreExpiration).status == .invalidSignature, "sunset rejects invalid signatures")
+        expect(validate(nil, expirationPolicy: .ignoreExpiration).status == .missing, "sunset does not create an entitlement")
     }
 
     static func futureToken() throws {
@@ -216,13 +236,15 @@ struct AppTokenReferenceTests {
         )
     }
 
-    static func validate(_ token: String?, source: TokenSourceKind? = nil) -> TokenDiagnostics {
+    static func validate(_ token: String?, source: TokenSourceKind? = nil,
+                         expirationPolicy: AppTokenExpirationPolicy = .enforce) -> TokenDiagnostics {
         let publicKey = try! Curve25519.Signing.PrivateKey(rawRepresentation: privateKeyData).publicKey.rawRepresentation
         return AppTokenValidator(
             publicKeys: PublicKeyRegistry(rawKeys: [keyId: publicKey]),
             productPolicy: ProductPolicy(acceptedProductIds: ["NOTX", "NOT2"], acceptedIssuers: ["twocent-notary"]),
             featureRegistry: AppTokenDefaults.notaryFeatureRegistry,
-            now: now
+            now: now,
+            expirationPolicy: expirationPolicy
         ).validate(token, source: source)
     }
 

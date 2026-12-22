@@ -111,7 +111,8 @@ package struct NotaryLicenseClient {
             publicKeys: publicKeys,
             productPolicy: AppTokenDefaults.notaryProductPolicy,
             featureRegistry: AppTokenDefaults.notaryFeatureRegistry,
-            now: now()
+            now: now(),
+            expirationPolicy: NotaryAppTokenHandler.expirationPolicy
         ).validate(response.appToken, source: .localSecureStorage)
         guard diagnostics.status == .valid else {
             return .failed("invalid_app_token")

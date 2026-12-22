@@ -19,22 +19,30 @@ public struct PublicKeyRegistry {
     }
 }
 
+public enum AppTokenExpirationPolicy: Equatable, Sendable {
+    case enforce
+    case ignoreExpiration
+}
+
 public struct AppTokenValidator {
     public var publicKeys: PublicKeyRegistry
     public var productPolicy: ProductPolicy
     public var featureRegistry: FeatureRegistry
     public var now: Date
+    public var expirationPolicy: AppTokenExpirationPolicy
 
     public init(
         publicKeys: PublicKeyRegistry,
         productPolicy: ProductPolicy,
         featureRegistry: FeatureRegistry,
-        now: Date = Date()
+        now: Date = Date(),
+        expirationPolicy: AppTokenExpirationPolicy = .enforce
     ) {
         self.publicKeys = publicKeys
         self.productPolicy = productPolicy
         self.featureRegistry = featureRegistry
         self.now = now
+        self.expirationPolicy = expirationPolicy
     }
 
     public func validate(_ token: String?, source: TokenSourceKind? = nil) -> TokenDiagnostics {
@@ -124,7 +132,7 @@ public struct AppTokenValidator {
               let end = Calendar(identifier: .gregorian).date(byAdding: DateComponents(day: 1, second: -1), to: date) else {
             return false
         }
-        return now <= end
+        return expirationPolicy == .ignoreExpiration || now <= end
     }
 
     static func dateOnly(_ value: String) -> Date? {
